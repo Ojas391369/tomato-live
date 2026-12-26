@@ -1,0 +1,15 @@
+function need(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing ${name}. Add it to your .env file.`);
+  return value;
+}
+
+export const config = {
+  port: Number(process.env.PORT ?? 3000),
+  databaseUrl: need('DATABASE_URL'),
+  redisUrl: need('REDIS_URL'),
+  jwtSecret: need('JWT_SECRET'),
+  adminEmail: process.env.ADMIN_EMAIL,
+  adminPassword: process.env.ADMIN_PASSWORD,
+  enableEval: process.env.ENABLE_EVAL === 'true',
+};
