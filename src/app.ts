@@ -10,6 +10,7 @@ import { evalRoutes } from './eval.js';
 import { orderRoutes } from './orders/routes.js';
 import { paymentRoutes } from './payments/routes.js';
 import { redis } from './redis.js';
+import { riderRoutes } from './riders/routes.js';
 
 export async function buildApp({ logger = true } = {}) {
   const app = Fastify({ logger });
@@ -27,6 +28,7 @@ export async function buildApp({ logger = true } = {}) {
   await app.register(authRoutes);
   await app.register(orderRoutes);
   await app.register(paymentRoutes);
+  await app.register(riderRoutes);
   if (config.enableEval) await app.register(evalRoutes);
 
   app.get('/health', async () => {

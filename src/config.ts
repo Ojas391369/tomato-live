@@ -12,5 +12,9 @@ export const config = {
   adminEmail: process.env.ADMIN_EMAIL,
   adminPassword: process.env.ADMIN_PASSWORD,
   webhookSecret: need('PAYMENT_WEBHOOK_SECRET'),
+  queueName: 'dispatch',
+  offerSeconds: Number(process.env.OFFER_SECONDS ?? 30),
+  sweepSeconds: Number(process.env.SWEEP_SECONDS ?? 3),
+  radiusKm: Number(process.env.RADIUS_KM ?? 8),
   enableEval: process.env.ENABLE_EVAL === 'true',
 };

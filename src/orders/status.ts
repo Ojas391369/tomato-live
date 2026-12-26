@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { tx } from '../db.js';
+import { enqueueDispatch } from '../dispatch/queue.js';
 import { AppError } from '../errors.js';
 import { travelMinutes } from '../geo.js';
 import type { Role } from '../users.js';
@@ -30,7 +31,7 @@ const releaseSlot = (db: pg.PoolClient, riderId: string) =>
   db.query('UPDATE riders SET load = load - 1 WHERE user_id = $1', [riderId]);
 
 export async function changeStatus(orderId: string, to: Status, actor: Actor, prepTimeMins = 15) {
-  return tx(async (db) => {
+  const changed = await tx(async (db) => {
     // The row lock makes parallel changes to one order happen one at a time
     const order = (await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
     if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
@@ -73,4 +74,8 @@ export async function changeStatus(orderId: string, to: Status, actor: Actor, pr
     await logEvent(db, orderId, to, actor.sub);
     return toOrder(rows[0]);
   });
+
+  // Dispatch runs in the worker, never inside this request. If queueing fails, the sweeper finds the order.
+  if (to === 'READY') await enqueueDispatch(orderId).catch((error) => console.error('Queue:', error.message));
+  return changed;
 }

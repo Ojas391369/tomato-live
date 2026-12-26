@@ -4,12 +4,15 @@ import test from 'node:test';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { migrate, pool } from '../src/db.js';
+import { closeQueue } from '../src/dispatch/queue.js';
 import { sign } from '../src/payments/signature.js';
 import { redis } from '../src/redis.js';
 
 test('orders, status rules, idempotency and payments', async (t) => {
   let app: Awaited<ReturnType<typeof buildApp>>;
+  config.queueName = `dispatch-test-${randomUUID()}`;
   t.after(async () => {
+    await closeQueue();
     await app?.close();
     await pool.end();
     redis.disconnect();
@@ -74,7 +77,7 @@ test('orders, status rules, idempotency and payments', async (t) => {
     assert.equal((await move(customer, order.id, 'CANCELLED')).statusCode, 403);
     assert.equal((await move(restaurant, order.id, 'READY')).statusCode, 200);
 
-    // Dispatch arrives in step 3; until then, assign the rider by hand
+    // Dispatch has its own tests, so assign the rider by hand here
     await pool.query('UPDATE orders SET rider_id = $2 WHERE id = $1', [order.id, rider.id]);
     await pool.query('UPDATE riders SET load = 1 WHERE user_id = $1', [rider.id]);
     assert.equal((await move(rider, order.id, 'PICKED_UP')).statusCode, 200);

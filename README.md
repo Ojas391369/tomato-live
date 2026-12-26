@@ -24,7 +24,20 @@ API docs: http://localhost:3000/docs
 
 Assumptions: a missing `total` is summed from items or defaults to 10000; a repeated webhook event returns 200 with no effect.
 
+## Riders and dispatch
+
+- `POST /api/riders/:id/location` every 5 s; riders silent for 60 s are offline.
+- `GET /api/riders/:id/offers`, then `POST /api/riders/:id/offers/:offerId/accept` within 30 s.
+- A queue worker makes the offers. A sweeper every 3 s recovers lost jobs and retries waiting orders.
+
+**No double assignment:** offer, accept, expiry and cancel all lock the order row first; a slot is taken with a conditional update; unique indexes allow one pending and one accepted offer per order.
+
+Load test, with `npm start` running in another window: `npm run simulate -- 300 100`.
+Stop the server before `npm test`.
+
 ## Done so far
+
+- Rider locations, dispatch, offers and race tests
 
 - Orders with idempotent creation, status rules and signed payment webhook
 
