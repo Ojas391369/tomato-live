@@ -11,5 +11,6 @@ export const config = {
   jwtSecret: need('JWT_SECRET'),
   adminEmail: process.env.ADMIN_EMAIL,
   adminPassword: process.env.ADMIN_PASSWORD,
+  webhookSecret: need('PAYMENT_WEBHOOK_SECRET'),
   enableEval: process.env.ENABLE_EVAL === 'true',
 };

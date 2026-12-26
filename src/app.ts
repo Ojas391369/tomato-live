@@ -7,6 +7,8 @@ import { config } from './config.js';
 import { pool } from './db.js';
 import { registerErrorHandling } from './errors.js';
 import { evalRoutes } from './eval.js';
+import { orderRoutes } from './orders/routes.js';
+import { paymentRoutes } from './payments/routes.js';
 import { redis } from './redis.js';
 
 export async function buildApp({ logger = true } = {}) {
@@ -23,6 +25,8 @@ export async function buildApp({ logger = true } = {}) {
   registerErrorHandling(app);
 
   await app.register(authRoutes);
+  await app.register(orderRoutes);
+  await app.register(paymentRoutes);
   if (config.enableEval) await app.register(evalRoutes);
 
   app.get('/health', async () => {

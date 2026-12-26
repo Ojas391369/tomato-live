@@ -5,13 +5,15 @@ import { migrate, pool } from '../src/db.js';
 import { redis } from '../src/redis.js';
 
 test('login, roles, errors and test actors', async (t) => {
-  await migrate();
-  const app = await buildApp({ logger: false });
+  // Registered first, so a failed setup still closes connections and prints its error
+  let app: Awaited<ReturnType<typeof buildApp>>;
   t.after(async () => {
-    await app.close();
+    await app?.close();
     await pool.end();
     redis.disconnect();
   });
+  await migrate();
+  app = await buildApp({ logger: false });
 
   const payload = { email: `u${Date.now()}@example.com`, password: 'test-password', role: 'customer' };
   const register = () => app.inject({ method: 'POST', url: '/api/auth/register', payload });

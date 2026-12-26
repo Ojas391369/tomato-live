@@ -22,7 +22,9 @@ export async function tx<T>(work: (db: pg.PoolClient) => Promise<T>): Promise<T>
 
 /** Creates any missing tables and the admin user. Safe to run on every start. */
 export async function migrate() {
-  await pool.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+  const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
+  // The lock stops two processes creating tables at the same moment
+  await pool.query(`SELECT pg_advisory_xact_lock(727274);\n${schema}`);
   if (config.adminEmail && config.adminPassword) {
     await pool.query(
       `INSERT INTO users (role, email, password_hash) VALUES ('admin', $1, $2)
