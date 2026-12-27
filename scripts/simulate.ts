@@ -7,7 +7,7 @@ import { sign } from '../src/payments/signature.js';
 const ORDERS = Number(process.argv[2] ?? 200);
 const RIDERS = Number(process.argv[3] ?? 100);
 const CAPACITY = 2;
-const BASE = `http://localhost:${config.port}`;
+const BASE = process.env.BASE_URL?.replace(/\/$/, '') ?? `http://localhost:${config.port}`;
 const near = { lat: Math.random() * 100 - 50, lng: Math.random() * 300 - 150 };
 
 async function api(method: string, path: string, token: string, body?: object | string, extra = {}) {

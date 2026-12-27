@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify from 'fastify';
+import { touch } from './activity.js';
 import { authRoutes } from './auth.js';
 import { config } from './config.js';
 import { pool } from './db.js';
@@ -21,7 +22,7 @@ export async function buildApp({ logger = true } = {}) {
   const req = (r: any) => ({ method: r.method, url: r.url.replace(/([?&]token=)[^&]+/, '$1***'), ip: r.ip });
   // Trust only that many proxies in front of us, so a client cannot fake its IP address
   const trustProxy = config.trustProxy ? (_address: string, hop: number) => hop < config.trustProxy : false;
-  const app = Fastify({ logger: logger && { serializers: { req } }, trustProxy });
+  const app = Fastify({ logger: logger && { level: config.logLevel, serializers: { req } }, trustProxy });
 
   await app.register(swagger, {
     openapi: {
@@ -40,12 +41,18 @@ export async function buildApp({ logger = true } = {}) {
   });
   app.addHook('onClose', async () => closeBus());
 
+  // /ping touches no database: hosts and uptime monitors can call it all day
+  app.addHook('onRequest', async (request) => {
+    if (request.url !== '/ping') touch();
+  });
+
   await app.register(authRoutes);
   await app.register(orderRoutes);
   await app.register(paymentRoutes);
   await app.register(riderRoutes);
   await app.register(trackingRoutes);
   await app.register(supportRoutes);
+  app.get('/ping', async () => ({ status: 'ok' }));
   app.get('/', { schema: { hide: true } }, async (_request, reply) => reply.redirect('/docs'));
   if (config.enableEval) await app.register(evalRoutes);
 

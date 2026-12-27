@@ -1,18 +1,21 @@
-# Render Blueprint: New > Blueprint > pick this repository
+# Render Blueprint: New > Blueprint > pick this repository.
+# The database is on Neon (no expiry), so DATABASE_URL is entered by hand.
 services:
   - type: keyvalue
     name: tomato-redis
+    region: singapore
     plan: free
     maxmemoryPolicy: noeviction
     ipAllowList: []
   - type: web
     name: tomato-live
     runtime: docker
+    region: singapore
     plan: free
-    healthCheckPath: /health
+    healthCheckPath: /ping
     envVars:
       - key: DATABASE_URL
-        fromDatabase: { name: tomato-db, property: connectionString }
+        sync: false
       - key: REDIS_URL
         fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
       - key: JWT_SECRET
@@ -25,6 +28,8 @@ services:
         value: whsec_aiopen_r2_test
       - key: ENABLE_EVAL
         value: "true"
+      - key: SEED_DEMO
+        value: "true"
       - key: LLM_BASE_URL
         value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: LLM_API_KEY
@@ -33,7 +38,7 @@ services:
         value: gemini-3.5-flash-lite
       - key: TRUST_PROXY
         value: "1"
-databases:
-  - name: tomato-db
-    plan: free
-    postgresMajorVersion: "17"
+      - key: AUTH_RATE_LIMIT
+        value: "60"
+      - key: LOG_LEVEL
+        value: warn

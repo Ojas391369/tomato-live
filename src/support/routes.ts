@@ -14,6 +14,10 @@ export async function supportRoutes(app: FastifyInstance) {
     '/api/support/ask',
     {
       onRequest: requireRole('customer', 'admin'),
+      preValidation: async (request) => {
+        const body = request.body as any;
+        if (body?.orderId) body.order_id ??= body.orderId;
+      },
       config: {
         rateLimit: {
           max: config.supportLimit,

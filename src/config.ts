@@ -27,5 +27,8 @@ export const config = {
     apiKey: process.env.LLM_API_KEY === 'add-later' ? '' : (process.env.LLM_API_KEY ?? ''),
     model: process.env.LLM_MODEL ?? 'gemini-3.5-flash-lite',
   },
+  seedDemo: process.env.SEED_DEMO === 'true',
+  logLevel: process.env.LOG_LEVEL ?? 'info',
+  idleMs: Number(process.env.IDLE_MS ?? 600_000),
   enableEval: process.env.ENABLE_EVAL === 'true',
 };

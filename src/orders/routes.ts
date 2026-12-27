@@ -25,6 +25,10 @@ export async function orderRoutes(app: FastifyInstance) {
     '/api/orders',
     {
       onRequest: requireRole('customer'),
+      preValidation: async (request) => {
+        const body = request.body as any;
+        if (body?.restaurantId) body.restaurant_id ??= body.restaurantId;
+      },
       config: {
         rateLimit: {
           max: config.orderLimit,

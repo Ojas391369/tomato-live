@@ -1,4 +1,5 @@
 import { Worker } from 'bullmq';
+import { isIdle } from '../activity.js';
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { removeStaleRiders } from '../riders/location.js';
@@ -36,6 +37,7 @@ export function startWorker() {
 
   let running: Promise<void> | undefined;
   const timer = setInterval(() => {
+    if (isIdle()) return; // no requests lately: let the database sleep
     running ??= sweep()
       .catch((error) => console.error('Sweeper:', error.message))
       .finally(() => (running = undefined));

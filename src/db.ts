@@ -2,8 +2,11 @@ import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import { config } from './config.js';
+import { createUser, type Role } from './users.js';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 20 });
+// A hosted database closes idle connections when it sleeps. Without this handler that would crash the app.
+pool.on('error', (error) => console.error('Database connection closed:', error.message));
 
 export async function tx<T>(work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect();
@@ -32,5 +35,16 @@ export async function migrate() {
        WHERE users.role = 'admin'`,
       [config.adminEmail.toLowerCase(), await bcrypt.hash(config.adminPassword, 10)],
     );
+  }
+  if (config.seedDemo) await seedDemoUsers();
+}
+
+/** Public test logins for reviewers (only when SEED_DEMO=true). The password is listed in the README. */
+async function seedDemoUsers() {
+  const passwordHash = await bcrypt.hash('demo-pass-123', 10);
+  for (const role of ['customer', 'restaurant', 'rider', 'admin'] as Role[]) {
+    const email = `${role}@demo.example.com`;
+    if ((await pool.query('SELECT 1 FROM users WHERE email = $1', [email])).rowCount) continue;
+    await tx((db) => createUser(db, { role, email, passwordHash, lat: 26.9124, lng: 75.7873 }));
   }
 }
