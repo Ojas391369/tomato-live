@@ -4,6 +4,8 @@ import { pool, tx } from '../db.js';
 import { AppError } from '../errors.js';
 import { logEvent, toOrder } from '../orders/model.js';
 import { nearbyRiders } from '../riders/location.js';
+import { publishOrder } from '../tracking/bus.js';
+import { batchRiders } from './batching.js';
 import { enqueueDispatch, scheduleExpiry } from './queue.js';
 
 /** Offer a READY order to one rider. Safe to call any number of times, in parallel. */
@@ -11,7 +13,7 @@ export async function dispatch(orderId: string): Promise<string | null> {
   const offerId = await tx(async (db) => {
     const order = (
       await db.query(
-        `SELECT o.status, o.rider_id, u.lat, u.lng FROM orders o JOIN users u ON u.id = o.restaurant_id
+        `SELECT o.status, o.rider_id, o.drop_lat, o.drop_lng, u.lat, u.lng FROM orders o JOIN users u ON u.id = o.restaurant_id
          WHERE o.id = $1 FOR UPDATE OF o`,
         [orderId],
       )
@@ -27,8 +29,15 @@ export async function dispatch(orderId: string): Promise<string | null> {
        WHERE r.user_id = ANY($2::uuid[]) AND r.load < r.capacity GROUP BY r.user_id`,
       [orderId, nearby],
     );
-    // Riders not yet asked come first, then the nearest
-    rows.sort((a, b) => a.tries - b.tries || nearby.indexOf(a.user_id) - nearby.indexOf(b.user_id));
+    const drop = order.drop_lat == null ? null : { lat: order.drop_lat, lng: order.drop_lng };
+    const sameRoute = await batchRiders(db, orderId, order, drop);
+    // Riders not yet asked come first, then those already going this way, then the nearest
+    rows.sort(
+      (a, b) =>
+        a.tries - b.tries ||
+        Number(sameRoute.has(b.user_id)) - Number(sameRoute.has(a.user_id)) ||
+        nearby.indexOf(a.user_id) - nearby.indexOf(b.user_id),
+    );
 
     for (const { user_id: riderId } of rows) {
       // Take a slot only if one is still free: this is what enforces capacity
@@ -68,7 +77,7 @@ export async function expireOffer(offerId: string) {
 }
 
 export async function acceptOffer(riderId: string, offerId: string) {
-  return tx(async (db) => {
+  const accepted = await tx(async (db) => {
     const found = (
       await db.query('SELECT order_id FROM offers WHERE id = $1 AND rider_id = $2', [offerId, riderId])
     ).rows[0];
@@ -90,6 +99,8 @@ export async function acceptOffer(riderId: string, offerId: string) {
     await logEvent(db, order.id, 'ASSIGNED', riderId);
     return toOrder(rows[0]);
   });
+  publishOrder(accepted);
+  return accepted;
 }
 
 export async function pendingOffers(riderId: string) {

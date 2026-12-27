@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { config } from './config.js';
 import { pool, tx } from './db.js';
 import { AppError } from './errors.js';
 import { createUser, type Role } from './users.js';
@@ -24,11 +25,14 @@ export const requireRole = (...roles: Role[]) => async (request: FastifyRequest)
 };
 
 const email = { type: 'string', format: 'email', maxLength: 200 } as const;
+// Slows down password guessing and mass sign-ups, counted per IP address
+const limited = () => ({ rateLimit: { max: config.authLimit, timeWindow: '1 minute' } });
 
 export async function authRoutes(app: FastifyInstance) {
   app.post<{ Body: { email: string; password: string; role: Role; capacity?: number; lat?: number; lng?: number } }>(
     '/api/auth/register',
     {
+      config: limited(),
       schema: {
         tags: ['auth'],
         body: {
@@ -63,6 +67,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post<{ Body: { email: string; password: string } }>(
     '/api/auth/login',
     {
+      config: limited(),
       schema: {
         tags: ['auth'],
         body: {

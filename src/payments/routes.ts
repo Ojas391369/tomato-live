@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { tx } from '../db.js';
 import { AppError } from '../errors.js';
 import { logEvent } from '../orders/model.js';
+import { publishOrder } from '../tracking/bus.js';
 import { verifySignature } from './signature.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +42,8 @@ export async function paymentRoutes(app: FastifyInstance) {
         throw new AppError(400, 'VALIDATION_ERROR', 'data.order_id and data.amount are required');
       }
 
-      return tx(async (db) => {
+      let paid: Parameters<typeof publishOrder>[0] | undefined;
+      const result = await tx(async (db) => {
         const order = (await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
         if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
 
@@ -56,13 +58,16 @@ export async function paymentRoutes(app: FastifyInstance) {
         if (amount !== Number(order.total)) {
           throw new AppError(422, 'AMOUNT_MISMATCH', 'Amount does not equal the order total');
         }
-        await db.query(
-          `UPDATE orders SET payment_status = 'PAID', refund_due = (status = 'CANCELLED') WHERE id = $1`,
+        const updated = await db.query(
+          `UPDATE orders SET payment_status = 'PAID', refund_due = (status = 'CANCELLED') WHERE id = $1 RETURNING *`,
           [orderId],
         );
+        paid = updated.rows[0];
         await logEvent(db, orderId, 'PAID');
         return { received: true };
       });
+      if (paid) publishOrder(paid);
+      return result;
     },
   );
 }

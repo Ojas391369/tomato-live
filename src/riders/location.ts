@@ -1,12 +1,30 @@
 import type { Point } from '../geo.js';
 import { redis } from '../redis.js';
+import { riderChannel } from '../tracking/bus.js';
 
 const GEO = 'riders:geo'; // latest position of each rider
 const SEEN = 'riders:seen'; // time of each rider's last ping
 export const OFFLINE_MS = 60_000;
 
+/** One round trip and no database write, so this stays cheap at high ping rates. */
 export async function savePing(riderId: string, { lat, lng }: Point) {
-  await redis.multi().geoadd(GEO, lng, lat, riderId).zadd(SEEN, Date.now(), riderId).exec();
+  await redis
+    .multi()
+    .geoadd(GEO, lng, lat, riderId)
+    .zadd(SEEN, Date.now(), riderId)
+    .publish(riderChannel(riderId), JSON.stringify({ lat, lng, at: new Date().toISOString() }))
+    .exec();
+}
+
+export async function riderPosition(riderId: string): Promise<Point | null> {
+  const [found] = await redis.geopos(GEO, riderId);
+  return found ? { lat: Number(found[1]), lng: Number(found[0]) } : null;
+}
+
+export const onlineRiders = () => redis.zrangebyscore(SEEN, Date.now() - OFFLINE_MS, '+inf');
+
+export async function isOnline(riderId: string) {
+  return Number(await redis.zscore(SEEN, riderId)) >= Date.now() - OFFLINE_MS;
 }
 
 /** Online riders within the radius, nearest first. */

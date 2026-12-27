@@ -16,5 +16,16 @@ export const config = {
   offerSeconds: Number(process.env.OFFER_SECONDS ?? 30),
   sweepSeconds: Number(process.env.SWEEP_SECONDS ?? 3),
   radiusKm: Number(process.env.RADIUS_KM ?? 8),
+  batching: process.env.BATCHING !== 'false',
+  batchDetourKm: 2,
+  authLimit: Number(process.env.AUTH_RATE_LIMIT ?? 20),
+  orderLimit: Number(process.env.ORDER_RATE_LIMIT ?? 600),
+  supportLimit: Number(process.env.SUPPORT_RATE_LIMIT ?? 30),
+  trustProxy: Number(process.env.TRUST_PROXY ?? 0),
+  llm: {
+    baseUrl: process.env.LLM_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    apiKey: process.env.LLM_API_KEY === 'add-later' ? '' : (process.env.LLM_API_KEY ?? ''),
+    model: process.env.LLM_MODEL ?? 'gemini-3.5-flash-lite',
+  },
   enableEval: process.env.ENABLE_EVAL === 'true',
 };

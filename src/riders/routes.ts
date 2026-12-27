@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireRole } from '../auth.js';
 import { acceptOffer, pendingOffers } from '../dispatch/offers.js';
 import { AppError } from '../errors.js';
+import { riderRoute } from '../tracking/eta.js';
 import { savePing } from './location.js';
 
 const id = { type: 'string', format: 'uuid' } as const;
@@ -49,6 +50,11 @@ export async function riderRoutes(app: FastifyInstance) {
       return reply.status(204).send();
     },
   );
+
+  // The stops this rider should visit, in order (two batched orders share one route)
+  app.get<{ Params: { id: string } }>('/api/riders/:id/route', { ...base, schema }, async (request) => ({
+    stops: await riderRoute(request.params.id),
+  }));
 
   app.get<{ Params: { id: string } }>('/api/riders/:id/offers', { ...base, schema }, async (request) => ({
     offers: await pendingOffers(request.params.id),

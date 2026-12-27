@@ -3,6 +3,7 @@ import { tx } from '../db.js';
 import { enqueueDispatch } from '../dispatch/queue.js';
 import { AppError } from '../errors.js';
 import { travelMinutes } from '../geo.js';
+import { publishOrder } from '../tracking/bus.js';
 import type { Role } from '../users.js';
 import { logEvent, toOrder, type Status } from './model.js';
 
@@ -77,5 +78,6 @@ export async function changeStatus(orderId: string, to: Status, actor: Actor, pr
 
   // Dispatch runs in the worker, never inside this request. If queueing fails, the sweeper finds the order.
   if (to === 'READY') await enqueueDispatch(orderId).catch((error) => console.error('Queue:', error.message));
+  publishOrder(changed);
   return changed;
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { requireRole } from '../auth.js';
+import { config } from '../config.js';
 import { pool } from '../db.js';
 import { AppError } from '../errors.js';
 import { createOrder, type NewOrder } from './create.js';
@@ -24,6 +25,14 @@ export async function orderRoutes(app: FastifyInstance) {
     '/api/orders',
     {
       onRequest: requireRole('customer'),
+      config: {
+        rateLimit: {
+          max: config.orderLimit,
+          timeWindow: '1 minute',
+          hook: 'preHandler',
+          keyGenerator: (request: any) => `order:${request.user.sub}`,
+        },
+      },
       schema: {
         tags: ['orders'],
         security,
